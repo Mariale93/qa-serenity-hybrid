@@ -1,0 +1,108 @@
+plugins {
+    id 'java'
+    id "io.qameta.allure" version "3.0.1"}
+
+group = 'com.maria.qaframework'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+// ALWAYS compile for Java 17, regardless of which JDK (17+) is installed:
+// it avoids toolchain downloads (foojay) and class-version mismatches.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+// Versions that ALREADY passed together (see docs/VERSIONES.md). Do not change them one by one.
+def serenityVersion = '5.3.11'
+def cucumberVersion = '7.34.2'
+def allureJava = '2.29.0'
+
+allure {
+    version.set('2.29.0')           // Allure CLI for `allureReport` / `allureServe`
+    adapter {
+        allureJavaVersion.set(allureJava)
+        autoconfigure.set(false)    // Allure dependencies are declared by hand, below
+    }
+}
+
+dependencies {
+    // --- Serenity BDD (Screenplay + WebDriver) ---
+    implementation "net.serenity-bdd:serenity-screenplay:${serenityVersion}"
+    implementation "net.serenity-bdd:serenity-screenplay-webdriver:${serenityVersion}"
+    implementation 'org.seleniumhq.selenium:selenium-java:4.46.0'
+
+    // --- API: REST Assured + Jackson (we serialize the JSON ourselves, no REST Assured magic) ---
+    implementation 'io.rest-assured:rest-assured:5.5.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.3'
+
+    // --- Dynamic data ---
+    implementation 'net.datafaker:datafaker:2.4.2'
+
+    // --- Allure on REST calls (attaches request/response to the report) ---
+    implementation "io.qameta.allure:allure-rest-assured:${allureJava}"
+
+    // --- Logging ---
+    implementation 'org.slf4j:slf4j-api:2.0.17'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+
+    // --- Cucumber + JUnit Platform (SIN TestNG, SIN picocontainer) ---
+    testImplementation platform("io.cucumber:cucumber-bom:${cucumberVersion}")
+    testImplementation 'io.cucumber:cucumber-java'
+    testImplementation 'io.cucumber:cucumber-junit-platform-engine'
+    testImplementation "net.serenity-bdd:serenity-cucumber:${serenityVersion}"
+    testImplementation platform('org.junit:junit-bom:6.0.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.platform:junit-platform-suite'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation "io.qameta.allure:allure-cucumber7-jvm:${allureJava}"
+
+    // --- Calidad de arquitectura (M13) ---
+    testImplementation 'com.tngtech.archunit:archunit:1.4.1'
+}
+
+// Properties forwarded to the tests' JVM: -DbaseUrl=..., -Dheadless.mode=true, -Dwebdriver.driver=firefox...
+def forwardedPrefixes = ['baseUrl', 'adminPath', 'adminUsername', 'adminPassword',
+                         'serenity.', 'webdriver.', 'headless.', 'chrome.', 'cucumber.']
+def forwardProps = { Test t ->
+    System.properties.each { k, v ->
+        if (forwardedPrefixes.any { k.toString().startsWith(it) }) {
+            t.systemProperty k.toString(), v
+        }
+    }
+}
+
+// `./gradlew test` = unit tests + ArchUnit. Needs NO browser and NO SUT. Runs on every PR.
+test {
+    useJUnitPlatform {
+        includeEngines 'junit-jupiter'
+    }
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+// `./gradlew cucumber` = escenarios Gherkin contra el SUT (necesita RBP en :3003 y Chrome).
+// Only the @Suite class (RunCucumberTest) is discovered; steps/hooks are not tests.
+tasks.register('cucumber', Test) {
+    group = 'verification'
+    description = 'Runs the .feature files (Serenity + Cucumber) against the SUT'
+    useJUnitPlatform {
+        includeEngines 'junit-platform-suite'
+    }
+    include '**/RunCucumberTest.class'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst { t -> forwardProps(t) }
+    // The Serenity report (target/site/serenity) is kept under build/ so CI can archive it.
+    systemProperty 'serenity.outputDirectory', "$buildDir/serenity"
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+    }
+    shouldRunAfter test
+}

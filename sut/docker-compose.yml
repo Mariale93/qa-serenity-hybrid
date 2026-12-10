@@ -1,0 +1,118 @@
+# Local Restful-Booker-Platform, built from the official source code (cloned into .rbp-src by scripts/setup.sh).
+#
+#   ./scripts/verify.sh        → prepares, starts, waits and checks everything; leaves a report (recommended way)
+#   docker compose up -d --build   → start only (scripts/setup.sh must have run before)
+#   docker compose down -v         → stop and delete data
+#
+# Sitio:  http://localhost:${RBP_UI_PORT:-3003}     Login: admin / password
+# Everything is published ONLY on 127.0.0.1 (your machine), never to your network.
+
+x-java-service: &java-service
+  restart: unless-stopped
+  environment: &java-env
+    profile: prod
+
+x-healthcheck: &hc
+  interval: 10s
+  timeout: 5s
+  retries: 18
+  start_period: 40s
+
+services:
+  rbp-auth:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: auth, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    ports: ["127.0.0.1:3004:3004"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3004/auth/actuator/health || exit 1"]
+
+  rbp-booking:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: booking, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    environment:
+      <<: *java-env
+      authDomain: rbp-auth
+      messageDomain: rbp-message
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/booking/actuator/health || exit 1"]
+
+  rbp-room:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: room, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    environment:
+      <<: *java-env
+      authDomain: rbp-auth
+      bookingDomain: rbp-booking
+    ports: ["127.0.0.1:3001:3001"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3001/room/actuator/health || exit 1"]
+
+  rbp-branding:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: branding, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    environment:
+      <<: *java-env
+      authDomain: rbp-auth
+    ports: ["127.0.0.1:3002:3002"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3002/branding/actuator/health || exit 1"]
+
+  rbp-report:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: report, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    environment:
+      <<: *java-env
+      roomDomain: rbp-room
+      bookingDomain: rbp-booking
+    ports: ["127.0.0.1:3005:3005"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3005/report/actuator/health || exit 1"]
+
+  rbp-message:
+    <<: *java-service
+    build:
+      context: .rbp-src
+      dockerfile: ../docker/Dockerfile.java-service
+      args: { SERVICE: message, MAVEN_IMAGE: "${MAVEN_IMAGE}", RUNTIME_IMAGE: "${RUNTIME_IMAGE}" }
+    environment:
+      <<: *java-env
+      authDomain: rbp-auth
+    ports: ["127.0.0.1:3006:3006"]
+    healthcheck:
+      <<: *hc
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3006/message/actuator/health || exit 1"]
+
+  # Front-end (Next.js). Uses the repo's official Dockerfile: it builds the web app and forwards /api/* to the services above.
+  rbp-assets:
+    build:
+      context: .rbp-src/assets
+    restart: unless-stopped
+    depends_on:
+      rbp-auth: { condition: service_healthy }
+      rbp-booking: { condition: service_healthy }
+      rbp-room: { condition: service_healthy }
+      rbp-branding: { condition: service_healthy }
+      rbp-report: { condition: service_healthy }
+      rbp-message: { condition: service_healthy }
+    ports: ["127.0.0.1:${RBP_UI_PORT:-3003}:80"]

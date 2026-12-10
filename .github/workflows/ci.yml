@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'   # nocturno: corre también los escenarios contra el SUT
+
+jobs:
+  quality:
+    name: Unitarias + ArchUnit (rápido, sin SUT)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --console=plain test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/reports/tests/test
+
+  e2e:
+    name: Escenarios Serenity contra Restful-Booker (SUT construido desde el código)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Levantar el SUT (clona el commit fijado y construye en Docker)
+        working-directory: sut
+        run: |
+          ./scripts/setup.sh
+          docker compose up -d --build --wait --wait-timeout 600
+
+      - name: Escenarios (Chrome headless)
+        run: ./gradlew --console=plain cucumber -DbaseUrl=http://localhost:3003 -Dheadless.mode=true
+
+      - name: Performance — smoke (cada PR y cada noche)
+        run: ./gradlew -p performance --console=plain gatlingRun --simulation com.maria.qaperf.SmokeSimulation --non-interactive -DbaseUrl=http://localhost:3003 -Dslo.p95.ms=300 -Dslo.p99.ms=600
+
+      - name: Performance — carga (solo nocturno)
+        if: github.event_name == 'schedule'
+        run: ./gradlew -p performance --console=plain gatlingRun --simulation com.maria.qaperf.LoadSimulation --non-interactive -DbaseUrl=http://localhost:3003 -Dslo.p95.ms=300 -Dslo.p99.ms=600
+
+      - name: Diagnóstico del SUT si falló
+        if: failure()
+        working-directory: sut
+        run: docker compose ps && docker compose logs --tail=80
+
+      - name: Reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            build/serenity
+            build/allure-results
+            allure-results
+            build/reports/tests
+            performance/build/reports/gatling
+
+      - name: Bajar el SUT
+        if: always()
+        working-directory: sut
+        run: docker compose down -v

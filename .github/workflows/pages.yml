@@ -1,0 +1,60 @@
+name: Publish reports
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reports
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build site (Allure + Gatling)
+        run: |
+          npm install -g allure-commandline
+          mkdir -p merged site/allure site/perf
+          # los resultados de Allure pueden estar en más de una carpeta: se juntan
+          for d in $(find reports -type d -name allure-results); do cp -r "$d"/. merged/; done
+          if [ -n "$(ls -A merged)" ]; then allure generate merged -o site/allure --clean; fi
+          G=$(find reports -type d -path '*reports/gatling' | head -n1)
+          [ -n "$G" ] && cp -r "$G"/. site/perf/ || true
+          {
+            echo '<!doctype html><meta charset="utf-8"><title>qa-serenity-hybrid reports</title>'
+            echo '<h1>qa-serenity-hybrid — live reports</h1><ul>'
+            [ -f site/allure/index.html ] && echo '<li><a href="allure/">Allure report (API + UI scenarios)</a></li>'
+            for p in site/perf/*/; do [ -f "$p/index.html" ] && echo "<li><a href=\"perf/$(basename "$p")/\">Gatling: $(basename "$p")</a></li>"; done
+            echo '</ul>'
+          } > site/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,24 @@
+.gradle/
+build/
+target/
+out/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.env
+verify-report.txt
+verify-gradle.log
+allure-results/
+allure-report/
+sut/.rbp-src/
+performance/build/
+perf-report.txt
+perf-gradle.log
+
+!sut/.env
+
+
+# Internal prompts: kept local, not published
+docs/prompts/
+

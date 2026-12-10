@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+#
+# Builds ONE Java microservice of Restful-Booker-Platform INSIDE Docker, so you do not need to
+# install JDK 26, Maven or Node on your machine. Used like this (see docker-compose.yml):
+#     build: { context: .rbp-src, dockerfile: ../docker/Dockerfile.java-service, args: { SERVICE: booking } }
+#
+# The official repo requires running `mvn install` on your machine first and then copying the JAR; here that
+# step lives inside the "build" stage. The final stage replicates the official Dockerfile's runtime.
+
+ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-26-alpine
+ARG RUNTIME_IMAGE=eclipse-temurin:26-jre-alpine
+
+# ---------- Stage 1: build the executable JAR ----------
+FROM ${MAVEN_IMAGE} AS build
+ARG SERVICE
+WORKDIR /src
+COPY ${SERVICE} ./${SERVICE}
+# The ~/.m2 cache is shared between services and between runs: the first time it downloads, later runs do not.
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -q -f ${SERVICE}/pom.xml -DskipTests package
+
+# ---------- Stage 2: minimal runtime ----------
+FROM ${RUNTIME_IMAGE} AS runtime
+ARG SERVICE
+WORKDIR /app
+COPY --from=build /src/${SERVICE}/target/restful-booker-platform-${SERVICE}-*-exec.jar ./app.jar
+
+ENV profile=prod
+ENV JAVA_OPTS="-Xms128m -Xmx384m -XX:MaxMetaspaceSize=96m -XX:+UseContainerSupport"
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar -Dspring.profiles.active=$profile -Dhoneycomb.beeline.write-key=${HONEYCOMB_API_KEY} ./app.jar"]

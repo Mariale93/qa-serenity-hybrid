@@ -1,0 +1,42 @@
+// INDEPENDENT performance subproject: it has its own build so it does not touch the already-proven
+// version set of the functional project. Run with:  ./gradlew -p performance <task>   (or scripts/perf.sh)
+plugins {
+    id 'java'
+    id 'io.gatling.gradle' version '3.16.1'   // brings Gatling 3.16.1 (the plugin's default version, verified in its source)
+}
+
+group = 'com.maria.qaperf'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.0.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+}
+
+// -D properties forwarded to the Gatling JVM (Gradle does not pass them on its own).
+def forwardedPrefixes = ['baseUrl', 'ALLOWED_LOAD_TARGETS', 'slo.', 'smoke.', 'load.', 'stress.', 'spike.', 'perf.']
+def forwarded = [:]
+System.properties.each { k, v ->
+    if (forwardedPrefixes.any { k.toString().startsWith(it) }) {
+        forwarded[k.toString()] = v
+    }
+}
+
+gatling {
+    systemProperties = forwarded
+}
