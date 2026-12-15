@@ -15,6 +15,7 @@ sut/.rbp-src/
 performance/build/
 perf-report.txt
 perf-gradle.log
+api-samples.txt
 
 !sut/.env
 

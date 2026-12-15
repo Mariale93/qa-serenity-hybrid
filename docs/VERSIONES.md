@@ -13,6 +13,7 @@
 | ArchUnit | 1.4.1 | |
 | Allure Gradle plugin | `io.qameta.allure` 3.0.1 (Allure CLI 2.29.0) | verified working with this project; earlier 4.x attempts required Allure 3 + Node and failed |
 | allure-cucumber7-jvm / allure-rest-assured | 2.29.0 | |
+| json-schema-validator | 5.5.0 | same version as REST Assured; schemas are JSON Schema draft-04 |
 | Gatling (`performance/`) | 3.16.1 via plugin `io.gatling.gradle` 3.16.1 | independent Gradle build |
 | Gradle | 9.3.0 (wrapper) | |
 

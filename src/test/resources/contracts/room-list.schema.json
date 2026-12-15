@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "GET /api/room",
+  "type": "object",
+  "required": ["rooms"],
+  "properties": {
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["accessible", "description", "features", "image", "roomName", "roomPrice", "roomid", "type"],
+        "properties": {
+          "accessible": { "type": "boolean" },
+          "description": { "type": "string" },
+          "features": { "type": "array", "items": { "type": "string" } },
+          "image": { "type": "string" },
+          "roomName": { "type": "string" },
+          "roomPrice": { "type": "number" },
+          "roomid": { "type": "integer", "minimum": 1 },
+          "type": { "type": "string" }
+        }
+      }
+    }
+  }
+}

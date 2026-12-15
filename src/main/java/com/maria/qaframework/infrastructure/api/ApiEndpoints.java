@@ -13,4 +13,5 @@ public final class ApiEndpoints {
     public static final String BOOKING = "/api/booking";
     public static final String MESSAGE = "/api/message";
     public static final String ROOM = "/api/room";
+    public static final String BRANDING = "/api/branding";
 }

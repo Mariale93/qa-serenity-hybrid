@@ -20,6 +20,9 @@ pipeline {
         stage('Serenity scenarios') {
             steps { sh './gradlew --console=plain cucumber -DbaseUrl=$BASE_URL -Dheadless.mode=true' }
         }
+        stage('API contract tests') {
+            steps { sh './gradlew --console=plain contract -DbaseUrl=$BASE_URL' }
+        }
         stage('Performance smoke') {
             steps { sh './gradlew -p performance --console=plain gatlingRun --simulation com.maria.qaperf.SmokeSimulation --non-interactive -DbaseUrl=$BASE_URL -Dslo.p95.ms=300 -Dslo.p99.ms=600' }
         }

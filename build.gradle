@@ -49,7 +49,7 @@ dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.17'
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
 
-    // --- Cucumber + JUnit Platform (SIN TestNG, SIN picocontainer) ---
+    // --- Cucumber + JUnit Platform (NO TestNG, NO picocontainer) ---
     testImplementation platform("io.cucumber:cucumber-bom:${cucumberVersion}")
     testImplementation 'io.cucumber:cucumber-java'
     testImplementation 'io.cucumber:cucumber-junit-platform-engine'
@@ -60,8 +60,11 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation "io.qameta.allure:allure-cucumber7-jvm:${allureJava}"
 
-    // --- Calidad de arquitectura (M13) ---
+    // --- Architecture quality ---
     testImplementation 'com.tngtech.archunit:archunit:1.4.1'
+
+    // --- Contract tests (JSON Schema validation; same version as REST Assured) ---
+    testImplementation 'io.rest-assured:json-schema-validator:5.5.0'
 }
 
 // Properties forwarded to the tests' JVM: -DbaseUrl=..., -Dheadless.mode=true, -Dwebdriver.driver=firefox...
@@ -76,9 +79,11 @@ def forwardProps = { Test t ->
 }
 
 // `./gradlew test` = unit tests + ArchUnit. Needs NO browser and NO SUT. Runs on every PR.
+// Tests tagged "contract" need the SUT, so they are excluded here and run with `./gradlew contract`.
 test {
     useJUnitPlatform {
         includeEngines 'junit-jupiter'
+        excludeTags 'contract'
     }
     testLogging {
         events 'passed', 'skipped', 'failed'
@@ -86,7 +91,25 @@ test {
     }
 }
 
-// `./gradlew cucumber` = escenarios Gherkin contra el SUT (necesita RBP en :3003 y Chrome).
+// `./gradlew contract` = API contract tests (JSON Schema) against the SUT. Needs RBP on :3003, no browser.
+tasks.register('contract', Test) {
+    group = 'verification'
+    description = 'Runs the API contract tests (JSON Schema) against the SUT'
+    useJUnitPlatform {
+        includeEngines 'junit-jupiter'
+        includeTags 'contract'
+    }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst { t -> forwardProps(t) }
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+    }
+    shouldRunAfter test
+}
+
+// `./gradlew cucumber` = Gherkin scenarios against the SUT (needs RBP on :3003 and Chrome).
 // Only the @Suite class (RunCucumberTest) is discovered; steps/hooks are not tests.
 tasks.register('cucumber', Test) {
     group = 'verification'
