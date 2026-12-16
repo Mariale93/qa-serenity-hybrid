@@ -29,6 +29,12 @@ allure {
     }
 }
 
+// --- Karate (ISOLATED source set: its dependencies never reach the test/cucumber classpath) ---
+// Gradle uses src/karate/java and src/karate/resources by default for a source set named "karate".
+sourceSets {
+    karate
+}
+
 dependencies {
     // --- Serenity BDD (Screenplay + WebDriver) ---
     implementation "net.serenity-bdd:serenity-screenplay:${serenityVersion}"
@@ -65,6 +71,9 @@ dependencies {
 
     // --- Contract tests (JSON Schema validation; same version as REST Assured) ---
     testImplementation 'io.rest-assured:json-schema-validator:5.5.0'
+
+    // --- Karate API tests: karate-core only (no JUnit integration, so it cannot clash with the JUnit 6 set) ---
+    karateImplementation 'io.karatelabs:karate-core:1.5.2'
 }
 
 // Properties forwarded to the tests' JVM: -DbaseUrl=..., -Dheadless.mode=true, -Dwebdriver.driver=firefox...
@@ -128,4 +137,19 @@ tasks.register('cucumber', Test) {
         exceptionFormat 'full'
     }
     shouldRunAfter test
+}
+
+// `./gradlew karate` = Karate API tests against the SUT. Needs RBP on :3003, no browser.
+// Reports: build/karate-reports/karate-summary.html
+tasks.register('karate', JavaExec) {
+    group = 'verification'
+    description = 'Runs the Karate API tests against the SUT'
+    classpath = sourceSets.karate.runtimeClasspath
+    mainClass = 'com.maria.qaframework.karate.KarateRunner'
+    systemProperty 'baseUrl', System.getProperty('baseUrl', 'http://localhost:3003')
+    ['adminUsername', 'adminPassword'].each { name ->
+        if (System.getProperty(name)) {
+            systemProperty name, System.getProperty(name)
+        }
+    }
 }

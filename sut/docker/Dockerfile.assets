@@ -1,0 +1,57 @@
+# Front end (Next.js) of Restful-Booker-Platform. It is a copy of the official assets/Dockerfile with two changes:
+#   1. The Node base image is a build argument (NODE_IMAGE) instead of the floating `node:24` tag.
+#      The official `node:24` (full Debian) image crashes with a segmentation fault (exit 139) on some
+#      Docker Desktop + Apple Silicon setups; `node:24-slim` is the same Node major version and runs fine.
+#   2. The user is created with groupadd/useradd, which exist in the slim Debian image (addgroup/adduser may not).
+# Build context: .rbp-src/assets  (see docker-compose.yml)
+ARG NODE_IMAGE=node:24-slim
+FROM ${NODE_IMAGE} AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json* ./
+RUN npm ci
+
+# Rebuild the source code only when needed
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+
+# Next.js collects anonymous telemetry data about general usage.
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN npm run build
+
+# Production image, copy all the files and run next
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV BOOKING_API=http://rbp-booking:3000
+ENV ROOM_API=http://rbp-room:3001
+ENV BRANDING_API=http://rbp-branding:3002
+ENV AUTH_API=http://rbp-auth:3004
+ENV MESSAGE_API=http://rbp-message:3006
+ENV REPORT_API=http://rbp-report:3005
+
+RUN groupadd --system --gid 1001 nodejs
+RUN useradd --system --uid 1001 --gid nodejs nextjs
+
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+RUN mkdir -p /app/.next/cache && chown -R nextjs:nodejs /app/.next
+USER nextjs
+
+EXPOSE 80
+
+ENV PORT=80
+ENV HOSTNAME="0.0.0.0"
+
+CMD ["node", "server.js"]

@@ -1,0 +1,46 @@
+name: Karate API tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  karate:
+    name: Karate API tests against Restful-Booker (SUT built from source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Start the SUT (clones the pinned commit and builds in Docker)
+        working-directory: sut
+        run: |
+          ./scripts/setup.sh
+          docker compose up -d --build --wait --wait-timeout 600
+
+      - name: Karate API tests
+        run: ./gradlew --console=plain karate -DbaseUrl=http://localhost:3003
+
+      - name: SUT diagnostics on failure
+        if: failure()
+        working-directory: sut
+        run: docker compose ps && docker compose logs --tail=80
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: karate-reports
+          path: build/karate-reports
+
+      - name: Stop the SUT
+        if: always()
+        working-directory: sut
+        run: docker compose down -v

@@ -103,10 +103,14 @@ services:
       <<: *hc
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3006/message/actuator/health || exit 1"]
 
-  # Front-end (Next.js). Uses the repo's official Dockerfile: it builds the web app and forwards /api/* to the services above.
+  # Front-end (Next.js). Built from the official sources with docker/Dockerfile.assets (a copy of the official
+  # Dockerfile that pins a Node base image that does not crash on Apple Silicon): it builds the web app and
+  # forwards /api/* to the services above.
   rbp-assets:
     build:
       context: .rbp-src/assets
+      dockerfile: ../../docker/Dockerfile.assets
+      args: { NODE_IMAGE: "${NODE_IMAGE:-node:24-slim}" }
     restart: unless-stopped
     depends_on:
       rbp-auth: { condition: service_healthy }

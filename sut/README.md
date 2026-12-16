@@ -40,7 +40,7 @@ If something fails, read `verify-report.txt` (and `docker-build.log` for build p
 | Build the JARs **inside** Docker (`Dockerfile.java-service`) | The repo requires JDK 26 + Maven 3.9.14 + Node 24 on your machine; this way you only need Docker | Install JDK 26/Node 24 locally (`build_locally.sh`) |
 | A single Dockerfile parameterized by `SERVICE` | 6 services, same recipe: zero duplication | 6 nearly identical Dockerfiles |
 | Runtime identical to the official Dockerfile (same variables and JVM) | Same behavior as the original project | A custom image with other settings |
-| Front end built with the **official** `assets` Dockerfile | It already builds the web app and forwards `/api/*` to the services | Rewriting it |
+| Front end built from the official sources with a **copy** of the `assets` Dockerfile (`docker/Dockerfile.assets`) | The official one starts from `node:24` (full Debian), which crashes with a segmentation fault (exit 139) on some Apple Silicon Docker setups; the copy pins `node:24-slim`, same Node major version | Using the official Dockerfile unchanged |
 | Ports published only on `127.0.0.1` | The app ships with default credentials: it must not be visible on your network | `0.0.0.0` |
 | Healthchecks on each service's `/actuator/health` | The repo already exposes them; the front end waits for all 6 to be healthy | Fixed `sleep`s |
 | Port 3003 | It is the one the official README uses in local mode | 80 (may clash with other services) |

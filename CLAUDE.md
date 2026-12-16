@@ -29,5 +29,6 @@ Java 17 · Gradle · Serenity BDD Screenplay · Cucumber/JUnit Platform · REST 
 ## Commands
 - `./scripts/verify.sh` (or `--no-e2e`) → report `verify-report.txt`.
 - `./gradlew test` → unit tests + ArchUnit. `./gradlew cucumber [-Dcucumber.filter.tags="@api"] [-Dheadless.mode=true]` → scenarios.
+- `./gradlew contract` → API contract tests (JSON Schema). `./gradlew karate` → Karate API tests (isolated `src/karate` source set).
 - `./scripts/perf.sh smoke|load|--check` → Gatling performance tests (see `performance/README.md`).
 - SUT: `cd sut && ./scripts/setup.sh && docker compose up -d --build`.
