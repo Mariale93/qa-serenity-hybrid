@@ -1,0 +1,5 @@
+# ADR 0005 — The browser driver is contained in interactions and targets
+**Context:** Tasks and Questions used the Selenium `WebDriver` directly (cookies, reload, diagnostics). That spread the UI technology over the whole `screenplay` layer, so replacing Selenium would have meant touching Tasks and Questions too.
+**Decision:** only `screenplay.interactions` and `screenplay.targets` may depend on `org.openqa.selenium`. Tasks and Questions compose Interactions (`ReloadPage`, `InjectAdminSession`) and Serenity actions; `BrowserSnapshot` gathers failure diagnostics. `ArchitectureRulesTest` enforces it.
+**Discarded alternatives:** a custom `BrowserPort` with Selenium/Playwright adapters (Serenity already manages the driver, screenshots and waits; the port would re-implement them); leaving it uncontrolled (nothing stops the leak from growing).
+**Consequence:** Gherkin, steps, Tasks, Questions, ports and domain are independent of the UI tool. Migrating to another tool means rewriting Interactions and Targets only. Serenity itself remains a dependency: this ADR does not claim tool-independence beyond that.

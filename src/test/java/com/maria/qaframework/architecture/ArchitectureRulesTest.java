@@ -61,6 +61,14 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void browser_driver_is_only_used_by_interactions_and_targets() {
+        noClasses().that().resideInAPackage("com.maria.qaframework..")
+                .and().resideOutsideOfPackages("..screenplay.interactions..", "..screenplay.targets..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.openqa.selenium..")
+                .check(classes);
+    }
+
+    @Test
     void there_are_no_cycles_between_layers() {
         slices().matching("com.maria.qaframework.(*)..")
                 .should().beFreeOfCycles()

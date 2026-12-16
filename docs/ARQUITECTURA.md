@@ -25,4 +25,4 @@ utilities with no upward dependencies: config · support · data
 - **O**: a new API (e.g. rooms) = a new port + adapter, without touching existing Tasks.
 - **L**: any `BookingApi` (REST, mock) is interchangeable in `CallTheBackend.using(...)`.
 - **I**: three small ports instead of one giant "ApiGateway".
-- **D**: Tasks depend on `BookingApi`, not on REST Assured.
+- **D**: Tasks depend on `BookingApi`, not on REST Assured. For the UI, only Interactions and Targets touch the Selenium driver (ADR 0005); Tasks and Questions compose Interactions.

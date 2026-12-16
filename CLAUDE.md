@@ -17,6 +17,7 @@ Java 17 · Gradle · Serenity BDD Screenplay · Cucumber/JUnit Platform · REST 
 - `domain`: immutable records, no libraries. `application.port`: interfaces (BookingApi, AdminAuthApi, MessageApi).
 - `infrastructure.api`: REST Assured + Jackson (the only part that knows them). `screenplay.abilities.CallTheBackend` is the composition root.
 - `screenplay.tasks/questions/interactions`: must not import infrastructure, REST Assured or Jackson.
+- `org.openqa.selenium` may only be used in `screenplay.interactions` and `screenplay.targets`; Tasks and Questions reload, inject cookies, etc. through Interactions.
 
 ## Serenity conventions (they have already cost errors)
 - Tasks/Interactions: public no-argument constructor + static factory.

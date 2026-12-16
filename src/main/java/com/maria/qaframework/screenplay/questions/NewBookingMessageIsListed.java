@@ -1,11 +1,11 @@
 package com.maria.qaframework.screenplay.questions;
 
 import com.maria.qaframework.domain.RegisteredBooking;
+import com.maria.qaframework.screenplay.interactions.ReloadPage;
 import com.maria.qaframework.screenplay.targets.AdminTargets;
 import com.maria.qaframework.support.TestContext;
 import net.serenitybdd.screenplay.Actor;
 import net.serenitybdd.screenplay.Question;
-import net.serenitybdd.screenplay.abilities.BrowseTheWeb;
 import net.serenitybdd.screenplay.targets.Target;
 
 import java.time.Duration;
@@ -42,7 +42,7 @@ public class NewBookingMessageIsListed implements Question<Boolean> {
                 return true;
             }
             if (attempt < MAX_ATTEMPTS) {
-                BrowseTheWeb.as(actor).getDriver().navigate().refresh();
+                actor.attemptsTo(ReloadPage.now());
             }
         }
         return false;
